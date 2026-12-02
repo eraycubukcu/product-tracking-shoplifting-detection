@@ -1,0 +1,22 @@
+# Veri setleri ve videolar GitHub'a gönderilmez (boyut, lisans ve KVKK)
+data/
+models/
+outputs/videolar/
+
+# Büyük dosyalar
+*.mp4
+*.avi
+*.mov
+*.zip
+*.tar
+*.tar.gz
+*.pt
+*.onnx
+
+# Kaggle anahtarı (gizli)
+kaggle.json
+
+# Python ve Colab artıkları
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
