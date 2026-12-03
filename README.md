@@ -57,7 +57,7 @@ flowchart TD
 | Not defteri | İçerik | Durum |
 | --- | --- | --- |
 | `00_veri_hazirligi.ipynb` | Veri setlerini indirir, alt kümeleri ayıklar, Drive'a kaydeder | ✅ |
-| `01_urun_tespiti.ipynb` | M1 eğitimi ve değerlendirmesi (D1) | 🔄 |
+| `01_urun_tespiti.ipynb` | M1 eğitimi ve değerlendirmesi (D1) | ✅ |
 | `02_urun_tanima.ipynb` | M2 ürün tanıma (D3) | ⏳ |
 | `03_kisi_takibi.ipynb` | M4–M5 kişi takibi ve ürünü alanı bulma | ⏳ |
 | `04_karar_ve_rapor.ipynb` | M3, M6, M7, M8 ve uçtan uca çalışma | ⏳ |
@@ -87,10 +87,10 @@ Veri setleri **lisansları gereği bu depoda paylaşılmaz**. `00_veri_hazirligi
 | Kendi demo videolarımız | Uçtan uca test | 5 senaryo, ~25 video (kişisel veri içerdiği için paylaşılmaz) |
 
 ## Değerlendirme
-
+D1: YOLO11n, 2000 SKU-110K görüntüsüyle 30 epoch eğitildi; test görüntülerinde görüntü başına ortalama ~149 ürün bulunur (en fazla 533, değerlendirmede max_det=533).
 | Deney | Ölçüt | Hedef | Sonuç |
 | --- | --- | --- | --- |
-| D1 Ürün tespiti | mAP@0,5 (SKU-110K test) | Raporlanacak | – |
+| D1 Ürün tespiti | mAP@0,5 (SKU-110K test) | Raporlanacak | mAP@0,5 = 0,875, mAP@0,5:0,95 = 0,524, P = 0,885, R = 0,807. |
 | D2 Vitrin sayımı | Doğru sayım oranı | ≥ %95 | – |
 | D3 Ürün tanıma | Top-1 doğruluk (5 kayıt fotoğrafı) | ≥ %90 | – |
 | D4 Olay doğruluğu | 4 sınıflı doğru sonuç oranı | ≥ %85 | – |
