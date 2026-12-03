@@ -25,7 +25,7 @@ Bu proje odağı kişinin hareketinden **ürünün yolculuğuna** kaydırır. Vi
 
 ```mermaid
 flowchart TD
-    V[Kamera videosu] --> M12[M1–M2 Ürünü bul ve tanı<br/>YOLO11 + CLIP]
+    V[Kamera videosu] --> M12[M1–M2 Ürünü bul ve tanı<br/>YOLO11 + CLIP/DINOv2]
     F[Ürün kayıt fotoğrafları] --> M12
     V --> M45[M4–M5 Kişi takibi<br/>YOLO11 + ByteTrack + pose]
     V --> M6[M6 Başka yere bırakma<br/>arka plan çıkarma + CLIP]
@@ -44,7 +44,7 @@ flowchart TD
 | # | Modül | Teknik |
 | --- | --- | --- |
 | M1 | Ürün tespiti | YOLO11, tek sınıf, SKU-110K ile eğitilmiş |
-| M2 | Ürün tanıma | CLIP embedding + kosinüs benzerliği (yeni ürün yeniden eğitim olmadan birkaç fotoğrafla eklenir) |
+| M2 | Ürün tanıma | CLIP + DINOv2 birleşik embedding + kosinüs benzerliği (yeni ürün yeniden eğitim olmadan birkaç fotoğrafla eklenir) |
 | M3 | Vitrin durumu | Raf yuvası eşleştirme + zamansal yumuşatma |
 | M4 | Kişi takibi | YOLO11 kişi tespiti + ByteTrack |
 | M5 | Ürünü alanı bulma | YOLO11-pose bilek noktaları |
@@ -58,7 +58,7 @@ flowchart TD
 | --- | --- | --- |
 | `00_veri_hazirligi.ipynb` | Veri setlerini indirir, alt kümeleri ayıklar, Drive'a kaydeder | ✅ |
 | `01_urun_tespiti.ipynb` | M1 eğitimi ve değerlendirmesi (D1) | ✅ |
-| `02_urun_tanima.ipynb` | M2 ürün tanıma (D3) | ⏳ |
+| `02_urun_tanima.ipynb` | M2 ürün tanıma (D3) | ✅ |
 | `03_kisi_takibi.ipynb` | M4–M5 kişi takibi ve ürünü alanı bulma | ⏳ |
 | `04_karar_ve_rapor.ipynb` | M3, M6, M7, M8 ve uçtan uca çalışma | ⏳ |
 | `05_degerlendirme.ipynb` | D2, D4–D7 deneyleri | ⏳ |
@@ -87,12 +87,16 @@ Veri setleri **lisansları gereği bu depoda paylaşılmaz**. `00_veri_hazirligi
 | Kendi demo videolarımız | Uçtan uca test | 5 senaryo, ~25 video (kişisel veri içerdiği için paylaşılmaz) |
 
 ## Değerlendirme
-D1: YOLO11n, 2000 SKU-110K görüntüsüyle 30 epoch eğitildi; test görüntülerinde görüntü başına ortalama ~149 ürün bulunur (en fazla 533, değerlendirmede max_det=533).
+
+D1: YOLO11n, 2000 SKU-110K görüntüsüyle 30 epoch eğitildi; test görüntülerinde görüntü başına ortalama ~149 ürün bulunur (en fazla 533, değerlendirmede `max_det=533`).
+
+D3: RPC'de 30 ürün, ürün başına 5 kayıt + 20 test kesiti. Kayıt fotoğrafı sayısı 1 → 5'e çıkınca top-1 0,513 → 0,800 (birleşik model). Hatalar çoğunlukla aynı kategorideki benzer ambalajlı ürünler arasında.
+
 | Deney | Ölçüt | Hedef | Sonuç |
 | --- | --- | --- | --- |
-| D1 Ürün tespiti | mAP@0,5 (SKU-110K test) | Raporlanacak | mAP@0,5 = 0,875, mAP@0,5:0,95 = 0,524, P = 0,885, R = 0,807. |
+| D1 Ürün tespiti | mAP@0,5 (SKU-110K test, 500 görüntü) | Raporlanacak | mAP@0,5 = 0,875 · mAP@0,5:0,95 = 0,524 · P = 0,885 · R = 0,807 |
 | D2 Vitrin sayımı | Doğru sayım oranı | ≥ %95 | – |
-| D3 Ürün tanıma | Top-1 doğruluk (5 kayıt fotoğrafı) | ≥ %90 | – |
+| D3 Ürün tanıma | Top-1 doğruluk (5 kayıt fotoğrafı) | Demo ürünlerinde ≥ %90 | RPC (30 ürün): CLIP 0,762 · DINOv2 0,735 · **CLIP+DINOv2 0,800**. Demo ürünleri: bekliyor |
 | D4 Olay doğruluğu | 4 sınıflı doğru sonuç oranı | ≥ %85 | – |
 | D5 Yanlış alarm | Masum müşterinin şüpheli işaretlenme oranı | Raporlanacak | – |
 | D6 Karşılaştırma | Ürün akıbetine bakmayan basit kurala göre yanlış alarm farkı | Raporlanacak | – |
