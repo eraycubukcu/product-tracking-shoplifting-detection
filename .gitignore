@@ -7,6 +7,9 @@ outputs/videolar/
 *.mp4
 *.avi
 *.mov
+*.MOV
+*.MP4
+*.AVI
 *.zip
 *.tar
 *.tar.gz
@@ -20,3 +23,4 @@ kaggle.json
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+.venv/
