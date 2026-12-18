@@ -27,9 +27,9 @@ Bu proje odağı kişinin hareketinden **ürünün yolculuğuna** kaydırır. Vi
 flowchart TD
     V[Kamera videosu] --> M12[M1–M2 Ürünü bul ve tanı<br/>YOLO11 + CLIP/DINOv2]
     F[Ürün kayıt fotoğrafları] --> M12
-    V --> M45[M4–M5 Kişi takibi<br/>YOLO11 + ByteTrack + pose]
+    V --> M45[M4–M5 Kişi takibi<br/>YOLO11-pose + ByteTrack<br/>kol hareketiyle atama]
     V --> M6[M6 Başka yere bırakma<br/>arka plan çıkarma + CLIP]
-    M12 --> M3[M3 Vitrin durumu<br/>alındı / geri kondu]
+    M12 --> M3[M3 Vitrin/raf durumu<br/>hizalama + yuva / önce-sonra farkı]
     M3 --> M7{{M7 Karar<br/>durum makinesi}}
     M45 --> M7
     M6 --> M7
@@ -45,12 +45,12 @@ flowchart TD
 | --- | --- | --- |
 | M1 | Ürün tespiti | YOLO11, tek sınıf, SKU-110K ile eğitilmiş |
 | M2 | Ürün tanıma | CLIP + DINOv2 birleşik embedding + kosinüs benzerliği (yeni ürün yeniden eğitim olmadan birkaç fotoğrafla eklenir) |
-| M3 | Vitrin durumu | Raf yuvası eşleştirme + zamansal yumuşatma |
-| M4 | Kişi takibi | YOLO11 kişi tespiti + ByteTrack |
-| M5 | Ürünü alanı bulma | YOLO11-pose bilek noktaları |
+| M3 | Vitrin/raf durumu | Görüntü hizalama (ORB + RANSAC homografi) · sabit vitrinde yuva eşleştirme (NCC + histerezis) · rafta kişi maskeli (YOLO11-seg) önce/sonra farkı |
+| M4 | Kişi takibi | YOLO11-pose + ByteTrack |
+| M5 | Ürünü alanı bulma | **En yakındaki kişi değil, kolunu yuvaya uzatan kişi:** bilek bölgede + kol açıklığı (omuz–bilek / kol boyu) + temas ile ürünün kaybolma anının örtüşmesi. Kimse uzanmadıysa sonuç "belirsiz" |
 | M6 | Başka yere bırakma | Arka plan çıkarma (MOG2) + sabit nesne tespiti + CLIP eşleştirme |
 | M7 | Karar | Ürün başına sonlu durum makinesi |
-| M8 | Adli rapor | Zaman damgalı HTML/PDF rapor, SHA-256 ile delil bütünlüğü |
+| M8 | Adli rapor | Önce / temas / sonra kanıt görselleri, zaman damgası, video ve kanıtlar için SHA-256 |
 
 ## Depo yapısı
 
@@ -59,9 +59,10 @@ flowchart TD
 | `00_veri_hazirligi.ipynb` | Veri setlerini indirir, alt kümeleri ayıklar, Drive'a kaydeder | ✅ |
 | `01_urun_tespiti.ipynb` | M1 eğitimi ve değerlendirmesi (D1) | ✅ |
 | `02_urun_tanima.ipynb` | M2 ürün tanıma (D3) | ✅ |
-| `03_kisi_takibi.ipynb` | M4–M5 kişi takibi ve ürünü alanı bulma | ⏳ |
-| `04_karar_ve_rapor.ipynb` | M3, M6, M7, M8 ve uçtan uca çalışma | ⏳ |
-| `05_degerlendirme.ipynb` | D2, D4–D7 deneyleri | ⏳ |
+| `03_vitrin_sayimi.ipynb` | M3 ilk yöntem: tespit tabanlı vitrin sayımı (D2 karşılaştırma) | ✅ |
+| `04_kisi_takibi.ipynb` | M3 yuva yöntemi + M4–M5 kişi takibi + M7 karar (kasa/çıkış bölgeleri) | ✅ sentetik test |
+| `04b_reyon_alma_tespiti.ipynb` | Gerçek market reyonu videolarında M3 + M5 + M8 (D4) | ✅ |
+| `05_degerlendirme.ipynb` | D5–D7 ve sonuç raporu | ⏳ |
 
 ## Kurulum ve çalıştırma
 
@@ -84,7 +85,7 @@ Veri setleri **lisansları gereği bu depoda paylaşılmaz**. `00_veri_hazirligi
 | [SKU-110K](https://github.com/eg4000/SKU110K_CVPR19) | Ürün tespiti eğitimi | 2000 eğitim, 200 doğrulama, 500 test görüntüsü |
 | [RPC](https://rpc-dataset.github.io) | Ürün tanıma testi | 30 ürün × (5 kayıt + 20 test) kesit |
 | [ABODA](https://github.com/kevinlin311tw/ABODA) | Bırakılan nesne tespiti testi | Tamamı (11 video) |
-| Kendi demo videolarımız | Uçtan uca test | 5 senaryo, ~25 video (kişisel veri içerdiği için paylaşılmaz) |
+| Kendi demo videolarımız | Uçtan uca test | Masa vitrini: 11 video · Market reyonu: 18 video, elde çekim (kişisel veri içerdiği için paylaşılmaz) |
 
 ## Değerlendirme
 
@@ -92,12 +93,26 @@ D1: YOLO11n, 2000 SKU-110K görüntüsüyle 30 epoch eğitildi; test görüntül
 
 D3: RPC'de 30 ürün, ürün başına 5 kayıt + 20 test kesiti. Kayıt fotoğrafı sayısı 1 → 5'e çıkınca top-1 0,513 → 0,800 (birleşik model). Hatalar çoğunlukla aynı kategorideki benzer ambalajlı ürünler arasında.
 
+D2: İlk yöntemde vitrindeki ürünler her karede YOLO ile sayıldı; masa videolarında **0/10** doğru sonuç alındı. Nedenler: (1) SKU-110K raf görüntüsünden masa vitrinine alan kayması (model kupa/kutu gibi ürünleri düşük güvenle buluyor; aynı model internetten alınan bir raf fotoğrafında 156 ürün buldu), (2) öndeki ürün alınınca arkadaki ürünün görünmesi sayımı düzeltiyor, (3) kameranın hafif titremesi. Bu nedenle sayım yerine **yuva** yöntemine geçildi: ilk karelerde ürün yuvaları bir kez bulunur, sonra her yuvanın ilk hâline benzerliği izlenir; kamera titremesi ORB + RANSAC hizalama ile giderilir. Sentetik testte (titremeli, örtülmeli) yalnızca alınan yuva doğru zamanda "alındı" işaretlendi.
+
+D4 (reyon): Market reyonunda elde çekilmiş 18 videonun her birinde bir ürün alındı. Kamera sürekli hareket ettiği için yuva yerine kişi maskeli önce/sonra farkı kullanıldı.
+
+| Sonuç | Video |
+| --- | --- |
+| Ürün alındı – alınan ürünün yeri doğru bulundu | 11/18 (%61) |
+| Kaçırıldı ama kol uzanması görüldüğü için İNCELEME'ye düştü | 7/18 |
+| Hiç fark edilmeden kaçırılan | 0/18 |
+| Yanlış "ürün alındı" (yanlış bölge) | 0 |
+| Alma olaylarında kişinin kol hareketiyle atanması | 4/11 |
+
+İncelemeye düşen videoların nedenleri: videonun kol rafa uzanmışken başlaması (ürünün alınmadan önceki hâli hiç görünmüyor) ve alınan ürünün arkasında aynı üründen bulunması (raf önce ve sonra aynı görünüyor). Kişi atanamayan almalar yakın çekimlerdir: kadrajda yalnızca el bulunduğu için omuz–dirsek–bilek iskeleti çıkarılamadı. Tavana monte, geniş açılı mağaza kamerasında bu kısıtın büyük ölçüde ortadan kalkması beklenir. Kişi maskesi eklenmeden önceki sürümde kişinin gövdesi 8 kez "değişen bölge" sanılmıştı; maskeleme bu yanlış bölgelerin tamamını giderdi.
+
 | Deney | Ölçüt | Hedef | Sonuç |
 | --- | --- | --- | --- |
 | D1 Ürün tespiti | mAP@0,5 (SKU-110K test, 500 görüntü) | Raporlanacak | mAP@0,5 = 0,875 · mAP@0,5:0,95 = 0,524 · P = 0,885 · R = 0,807 |
-| D2 Vitrin sayımı | Doğru sayım oranı | ≥ %95 | – |
+| D2 Vitrin sayımı | Doğru sayım oranı | ≥ %95 | Tespit tabanlı sayım: 0/10 (masa videoları) → yuva yöntemine geçildi; sentetik testte doğru |
 | D3 Ürün tanıma | Top-1 doğruluk (5 kayıt fotoğrafı) | Demo ürünlerinde ≥ %90 | RPC (30 ürün): CLIP 0,762 · DINOv2 0,735 · **CLIP+DINOv2 0,800**. Demo ürünleri: bekliyor |
-| D4 Olay doğruluğu | 4 sınıflı doğru sonuç oranı | ≥ %85 | – |
+| D4 Olay doğruluğu | Alma olayının ve alanın bulunması | ≥ %85 | Reyon (18 video): alma 11/18 · incelemeye düşen 7/18 · sessiz kaçırma 0 · yanlış alma 0 · kişi atama 4/11 |
 | D5 Yanlış alarm | Masum müşterinin şüpheli işaretlenme oranı | Raporlanacak | – |
 | D6 Karşılaştırma | Ürün akıbetine bakmayan basit kurala göre yanlış alarm farkı | Raporlanacak | – |
 | D7 Rapor bütünlüğü | Hash doğrulaması | %100 | – |
@@ -107,7 +122,7 @@ D3: RPC'de 30 ürün, ürün başına 5 kayıt + 20 test kesiti. Kayıt fotoğra
 - Sistem **karar vermez**; yalnızca şüpheli olayları kanıtlarıyla birlikte insan incelemesine sunar. Yapay zekâ çıktısı tek başına delil değildir.
 - **Yüz tanıma yapılmaz**; kişiler yalnızca takip numarasıyla izlenir.
 - Demo videolarında yalnızca izin veren katılımcılar yer alır; videolar KVKK gereği depoda paylaşılmaz.
-- Sınırlılıklar: tek kamera, sahnelenmiş demo videoları, benzetilmiş kasa kaydı, kalabalık ve örtülme durumları.
+- Sınırlılıklar: tek kamera, sahnelenmiş ve elde çekilmiş demo videoları, benzetilmiş kasa kaydı; reyon videolarında kasa ve çıkış kadrajda olmadığı için satıldı/şüpheli kararı yalnızca sentetik testlerle doğrulandı; arkasında aynı ürün bulunan ürünlerin alınması görüntüden ayırt edilemez (insan incelemesine gönderilir).
 
 ## Kaynaklar
 
