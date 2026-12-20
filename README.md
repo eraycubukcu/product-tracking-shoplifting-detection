@@ -52,6 +52,20 @@ flowchart TD
 | M7 | Karar | Ürün başına sonlu durum makinesi |
 | M8 | Adli rapor | Önce / temas / sonra kanıt görselleri, zaman damgası, video ve kanıtlar için SHA-256 |
 
+## Örnek çıktılar
+
+**Ürün tespiti (M1):** SKU-110K ile eğitilen YOLO11n modelinin bir test görüntüsündeki tespitleri. Görüntü SKU-110K test kümesindendir.
+
+<img src="docs/urun_tespiti_ornek.jpg" width="420" alt="Raftaki ürünlerin YOLO11n ile tespiti">
+
+**Ürün alma tespiti (M3 + M5):** Sabit kamerayla çekilen market reyonu videosu. Kişi takip edilir, kolunu rafa uzattığı anda ürün yuvası yeşil, ürün raftan ayrıldığında kırmızı olur ve olay alan kişiye atanır. Kişinin yüzü gizlilik için bulanıklaştırılmıştır.
+
+<img src="docs/reyon_ornek.gif" width="480" alt="Reyondan ürün alma tespiti">
+
+**Kanıt görseli (M8):** Her olay için ürünün alınmadan önceki hâli, elin ürüne temas ettiği an ve sonrası tek görselde, zaman damgası ve kişi numarasıyla kaydedilir.
+
+<img src="docs/kanit_ornek.jpg" width="720" alt="Önce / temas / sonra kanıt görseli">
+
 ## Depo yapısı
 
 | Not defteri | İçerik | Durum |
