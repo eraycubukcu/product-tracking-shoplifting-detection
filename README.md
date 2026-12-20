@@ -48,7 +48,7 @@ flowchart TD
 | M3 | Vitrin/raf durumu | Görüntü hizalama (ORB + RANSAC homografi) · sabit vitrinde yuva eşleştirme (NCC + histerezis) · rafta kişi maskeli (YOLO11-seg) önce/sonra farkı |
 | M4 | Kişi takibi | YOLO11-pose + ByteTrack |
 | M5 | Ürünü alanı bulma | **En yakındaki kişi değil, kolunu yuvaya uzatan kişi:** bilek bölgede + kol açıklığı (omuz–bilek / kol boyu) + temas ile ürünün kaybolma anının örtüşmesi. Kimse uzanmadıysa sonuç "belirsiz" |
-| M6 | Başka yere bırakma | Arka plan çıkarma (MOG2) + sabit nesne tespiti + CLIP eşleştirme |
+| M6 | Başka yere bırakma | Arka plan çıkarma (MOG2) + sabit nesne tespiti + CLIP eşleştirme *(planlandı, uygulanmadı)* |
 | M7 | Karar | Ürün başına sonlu durum makinesi |
 | M8 | Adli rapor | Önce / temas / sonra kanıt görselleri, zaman damgası, video ve kanıtlar için SHA-256 |
 
@@ -61,7 +61,7 @@ flowchart TD
 | `02_urun_tanima.ipynb` | M2 ürün tanıma (D3) | ✅ |
 | `03_vitrin_sayimi.ipynb` | M3 ilk yöntem: tespit tabanlı vitrin sayımı (D2 karşılaştırma) | ✅ |
 | `04_kisi_takibi.ipynb` | M3 yuva yöntemi + M4–M5 kişi takibi + M7 karar (kasa/çıkış bölgeleri) | ✅ sentetik test |
-| `04b_reyon_alma_tespiti.ipynb` | Gerçek market reyonu videolarında M3 + M5 + M8 (D4) | ✅ |
+| `04b_reyon_alma_tespiti.ipynb` | Gerçek market reyonu videolarında M3 + M5 + kanıt görselleri ve SHA-256 (D4) | ✅ |
 | `05_degerlendirme.ipynb` | D5–D7 ve sonuç raporu | ⏳ |
 
 ## Kurulum ve çalıştırma
@@ -84,8 +84,8 @@ Veri setleri **lisansları gereği bu depoda paylaşılmaz**. `00_veri_hazirligi
 | --- | --- | --- |
 | [SKU-110K](https://github.com/eg4000/SKU110K_CVPR19) | Ürün tespiti eğitimi | 2000 eğitim, 200 doğrulama, 500 test görüntüsü |
 | [RPC](https://rpc-dataset.github.io) | Ürün tanıma testi | 30 ürün × (5 kayıt + 20 test) kesit |
-| [ABODA](https://github.com/kevinlin311tw/ABODA) | Bırakılan nesne tespiti testi | Tamamı (11 video) |
-| Kendi demo videolarımız | Uçtan uca test | Masa vitrini: 11 video · Market reyonu: 18 video, elde çekim (kişisel veri içerdiği için paylaşılmaz) |
+| [ABODA](https://github.com/kevinlin311tw/ABODA) | Bırakılan nesne tespiti testi (M6) | Planlandı; M6 uygulanmadığı için kullanılmadı |
+| Kendi demo videolarımız | Uçtan uca test | Masa vitrini: 11 video · Market reyonu 1. çekim: 18 video (elde, yakın) · 2. çekim: 20 video (sabit, çapraz açı) · kişisel veri içerdiği için paylaşılmaz |
 
 ## Değerlendirme
 
@@ -95,7 +95,7 @@ D3: RPC'de 30 ürün, ürün başına 5 kayıt + 20 test kesiti. Kayıt fotoğra
 
 D2: İlk yöntemde vitrindeki ürünler her karede YOLO ile sayıldı; masa videolarında **0/10** doğru sonuç alındı. Nedenler: (1) SKU-110K raf görüntüsünden masa vitrinine alan kayması (model kupa/kutu gibi ürünleri düşük güvenle buluyor; aynı model internetten alınan bir raf fotoğrafında 156 ürün buldu), (2) öndeki ürün alınınca arkadaki ürünün görünmesi sayımı düzeltiyor, (3) kameranın hafif titremesi. Bu nedenle sayım yerine **yuva** yöntemine geçildi: ilk karelerde ürün yuvaları bir kez bulunur, sonra her yuvanın ilk hâline benzerliği izlenir; kamera titremesi ORB + RANSAC hizalama ile giderilir. Sentetik testte (titremeli, örtülmeli) yalnızca alınan yuva doğru zamanda "alındı" işaretlendi.
 
-D4 (reyon): Market reyonunda elde çekilmiş 18 videonun her birinde bir ürün alındı. Kamera sürekli hareket ettiği için yuva yerine kişi maskeli önce/sonra farkı kullanıldı.
+D4 (reyon, 1. çekim): Market reyonunda elde çekilmiş 18 videonun her birinde bir ürün alındı. Kamera sürekli hareket ettiği için yuva yerine kişi maskeli önce/sonra farkı kullanıldı.
 
 | Sonuç | Video |
 | --- | --- |
@@ -107,12 +107,28 @@ D4 (reyon): Market reyonunda elde çekilmiş 18 videonun her birinde bir ürün 
 
 İncelemeye düşen videoların nedenleri: videonun kol rafa uzanmışken başlaması (ürünün alınmadan önceki hâli hiç görünmüyor) ve alınan ürünün arkasında aynı üründen bulunması (raf önce ve sonra aynı görünüyor). Kişi atanamayan almalar yakın çekimlerdir: kadrajda yalnızca el bulunduğu için omuz–dirsek–bilek iskeleti çıkarılamadı. Tavana monte, geniş açılı mağaza kamerasında bu kısıtın büyük ölçüde ortadan kalkması beklenir. Kişi maskesi eklenmeden önceki sürümde kişinin gövdesi 8 kez "değişen bölge" sanılmıştı; maskeleme bu yanlış bölgelerin tamamını giderdi.
 
+D4 (reyon, 2. çekim): 1. çekimdeki hataların çoğu çekim koşullarından kaynaklandığı için videolar yeniden çekildi: telefon sabit, reyona çapraz ve göz hizasının biraz üstünde; her video boş rafla başlayıp boş rafla bitiyor; kişinin üst vücudu görünüyor. 20 videonun her birinde bir ürün alındı. Kanıt görsellerinin tamamı tek tek kontrol edildi.
+
+| Sonuç | 1. çekim (elde, yakın) | 2. çekim (sabit, çapraz) |
+| --- | --- | --- |
+| Ürün alındı – alınan ürünün yeri doğru bulundu | 11/18 (%61) | **18/20 (%90)** |
+| Kaçırıldı ama İNCELEME'ye düştü | 7/18 | 2/20 |
+| Hiç fark edilmeden kaçırılan | 0 | 0 |
+| Yanlış "ürün alındı" | 0 | 0 |
+| Alma olaylarında kişinin kol hareketiyle atanması | 4/11 (%36) | **17/18 (%94)** |
+| Gereksiz İNCELEME kaydı (alma dışı bölge) | – | 6 (4 videoda) |
+
+- 2. çekim, kişi atamada bir iyileştirme de içeren sonraki kod sürümüyle çalıştırıldı (iskeleti bölgede görülemeyen almalar, zamanı örtüşen kol uzanmasına atanır). Bu yüzden kişi atamadaki artışın bir kısmı koddan, bir kısmı çekim koşullarından gelir.
+- Kaçan 2 videoda (0931, 0935) alınan ürünler kameraya uzak ve küçüktü (değişen bölge ~860 piksel, en küçük bölge eşiği ~2.070 piksel). Eşik düşürülünce iki video da doğru tespit edildi; ancak bu ayar 20 videonun tamamında denenmediği için sonuçlara dahil edilmedi.
+- Gereksiz İNCELEME kayıtlarının çoğu, yürürken aşağı sarkan kolun "uzanma" sanılmasından kaynaklanır; olay kaçırmaya ya da yanlış suçlamaya yol açmaz, inceleme yükünü artırır.
+- Takipçi aynı kişiye zaman zaman yeni numara veriyor (ör. tek kişilik videoda "kişi 10"); atama doğru, numaralar tutarsız.
+
 | Deney | Ölçüt | Hedef | Sonuç |
 | --- | --- | --- | --- |
 | D1 Ürün tespiti | mAP@0,5 (SKU-110K test, 500 görüntü) | Raporlanacak | mAP@0,5 = 0,875 · mAP@0,5:0,95 = 0,524 · P = 0,885 · R = 0,807 |
 | D2 Vitrin sayımı | Doğru sayım oranı | ≥ %95 | Tespit tabanlı sayım: 0/10 (masa videoları) → yuva yöntemine geçildi; sentetik testte doğru |
 | D3 Ürün tanıma | Top-1 doğruluk (5 kayıt fotoğrafı) | Demo ürünlerinde ≥ %90 | RPC (30 ürün): CLIP 0,762 · DINOv2 0,735 · **CLIP+DINOv2 0,800**. Demo ürünleri: bekliyor |
-| D4 Olay doğruluğu | Alma olayının ve alanın bulunması | ≥ %85 | Reyon (18 video): alma 11/18 · incelemeye düşen 7/18 · sessiz kaçırma 0 · yanlış alma 0 · kişi atama 4/11 |
+| D4 Olay doğruluğu | Alma olayının ve alanın bulunması | ≥ %85 | Reyon 2. çekim (20 video, sabit kamera): alma **18/20 (%90)** · sessiz kaçırma 0 · yanlış alma 0 · kişi atama 17/18. 1. çekim (18 video, elde): 11/18 · kişi atama 4/11 |
 | D5 Yanlış alarm | Masum müşterinin şüpheli işaretlenme oranı | Raporlanacak | – |
 | D6 Karşılaştırma | Ürün akıbetine bakmayan basit kurala göre yanlış alarm farkı | Raporlanacak | – |
 | D7 Rapor bütünlüğü | Hash doğrulaması | %100 | – |
@@ -122,7 +138,7 @@ D4 (reyon): Market reyonunda elde çekilmiş 18 videonun her birinde bir ürün 
 - Sistem **karar vermez**; yalnızca şüpheli olayları kanıtlarıyla birlikte insan incelemesine sunar. Yapay zekâ çıktısı tek başına delil değildir.
 - **Yüz tanıma yapılmaz**; kişiler yalnızca takip numarasıyla izlenir.
 - Demo videolarında yalnızca izin veren katılımcılar yer alır; videolar KVKK gereği depoda paylaşılmaz.
-- Sınırlılıklar: tek kamera, sahnelenmiş ve elde çekilmiş demo videoları, benzetilmiş kasa kaydı; reyon videolarında kasa ve çıkış kadrajda olmadığı için satıldı/şüpheli kararı yalnızca sentetik testlerle doğrulandı; arkasında aynı ürün bulunan ürünlerin alınması görüntüden ayırt edilemez (insan incelemesine gönderilir).
+- Sınırlılıklar: tek kamera, sahnelenmiş ve elde çekilmiş demo videoları, benzetilmiş kasa kaydı; reyon videolarında kasa ve çıkış kadrajda olmadığı için satıldı/şüpheli kararı yalnızca sentetik testlerle doğrulandı; arkasında aynı ürün bulunan ürünlerin alınması görüntüden ayırt edilemez (insan incelemesine gönderilir). Sistem yüksek değerli ürün vitrinine bakan sabit ve yakın bir kamera için tasarlanmıştır; genel amaçlı tavan kameralarında küçük ürünler, kalabalık ve tepeden görünüm nedeniyle başarımın düşmesi beklenir (sürekli güncellenen raf arka planı ve tepeden görünüm için öğrenen bir uzanma modeli gerekir).
 
 ## Kaynaklar
 
