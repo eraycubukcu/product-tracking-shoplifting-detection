@@ -1,0 +1,6 @@
+{
+  "model": "CLIP+DINOv2",
+  "esik": 0.78,
+  "kayit_foto": 5,
+  "kaynak": "RPC alt kümesi, 25 bilinen + 5 bilinmeyen ürün; demo ürünleriyle yeniden seçilecek"
+}
