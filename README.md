@@ -8,6 +8,31 @@ Güvenlik kamerası görüntülerinden mağazadaki yüksek değerli ürünleri i
 
 ---
 
+## Hızlı başlangıç
+
+Kendi videolarınızla denemenin en kolay yolu: **[`demo_colab.ipynb`](demo_colab.ipynb)** dosyasını Google Colab'da açın,
+T4 GPU seçin ve hücreleri sırayla çalıştırın (kurulum gerektirmez).
+
+Kendi bilgisayarınızda ya da sunucuda:
+
+```bash
+git clone https://github.com/eraycubukcu/product-tracking-shoplifting-detection
+cd product-tracking-shoplifting-detection
+pip install -r requirements.txt
+
+python analiz.py --video videom.mp4                 # tek video
+python analiz.py --video videolar/ --cikti sonuclar  # klasördeki tüm videolar
+python dogrula.py --sonuclar sonuclar/reyon_sonuclar.csv --videolar videolar/   # SHA-256 doğrulaması
+python degerlendir.py --sonuclar sonuclar/reyon_sonuclar.csv --etiketler etiketler.csv
+```
+
+Modeller (YOLO11-seg, YOLO11-pose) ilk çalıştırmada otomatik indirilir. GPU varsa otomatik kullanılır; CPU'da da çalışır
+(daha yavaş). Çıktılar: `reyon_sonuclar.csv` (olay, kişi, alınma anı, gerekçe, SHA-256), `kanit/` (önce / temas / sonra
+görselleri) ve `<video>_sonuc.mp4` (işaretli video).
+
+**İyi sonuç için video önerileri:** sabit kamera; video boş rafla başlayıp boş rafla bitsin; ürünü alan kişinin omzu ve
+kolu görünsün; alınan ürünün arkasında aynı üründen olmasın.
+
 ## Problem
 
 Mevcut hırsızlık tespit sistemlerinin çoğu kişinin **hareketine** bakarak karar verir. Bu yaklaşım ürünün sonunda nereye gittiğini bilmediği için, ürünü inceleyip başka bir rafa bırakan ya da vazgeçip geri koyan **masum müşterileri yanlışlıkla şüpheli** olarak işaretleyebilir.
@@ -70,17 +95,25 @@ flowchart TD
 
 | Not defteri | İçerik | Durum |
 | --- | --- | --- |
+| `analiz.py` | Komut satırı aracı: videoları işler, sonuç tablosu, kanıt görselleri ve işaretli video üretir | ✅ |
+| `dogrula.py` | Delil bütünlüğü: video ve kanıtların SHA-256 özetlerini doğrular (D7) | ✅ |
+| `degerlendir.py` | Sonuçları beklenen olaylarla karşılaştırır (D4) | ✅ |
+| `urun_takip/` | Python paketi: `cekirdek.py` (hizalama, kişi maskesi, boşalan bölge, NCC, kol açıklığı, atama, SHA-256), `analiz.py` (akış), `cizim.py` (görseller) | ✅ |
+| `demo_colab.ipynb` | Kurulumsuz Colab demosu: video yükle → sonuçlar | ✅ |
 | `00_veri_hazirligi.ipynb` | Veri setlerini indirir, alt kümeleri ayıklar, Drive'a kaydeder | ✅ |
 | `01_urun_tespiti.ipynb` | M1 eğitimi ve değerlendirmesi (D1) | ✅ |
 | `02_urun_tanima.ipynb` | M2 ürün tanıma (D3) | ✅ |
 | `03_vitrin_sayimi.ipynb` | M3 ilk yöntem: tespit tabanlı vitrin sayımı (D2 karşılaştırma) | ✅ |
 | `04_kisi_takibi.ipynb` | M3 yuva yöntemi + M4–M5 kişi takibi + M7 karar (kasa/çıkış bölgeleri) | ✅ sentetik test |
 | `04b_reyon_alma_tespiti.ipynb` | Gerçek market reyonu videolarında M3 + M5 + kanıt görselleri ve SHA-256 (D4) | ✅ |
-| `05_degerlendirme.ipynb` | D5–D7 ve sonuç raporu | ⏳ |
+| `05_anlik_goruntu_karsilastirma.ipynb` | Anlık görüntü karşılaştırma yöntemleriyle karşılaştırma (D6) | ✅ |
 
-## Kurulum ve çalıştırma
+`urun_takip/` paketi ve `analiz.py`, raporda verilen sonuçları üreten `04b` not defterindeki kodun aynısını kullanır
+(varsayılan parametreler aynıdır).
 
-Proje tamamen **Google Colab** üzerinde çalışır; veriler **Google Drive**'da tutulur.
+## Deneyleri yeniden üretme (not defterleri)
+
+Deney not defterleri **Google Colab** üzerinde çalışır; veriler **Google Drive**'da tutulur.
 
 1. Not defterini Colab'da açın (GitHub sekmesinden ya da "Not defteri yükle" ile).
 2. `00_veri_hazirligi.ipynb` ile veri setlerini bir kez hazırlayın. Veriler `MyDrive/proje/data/` altına kaydedilir.
@@ -103,7 +136,7 @@ Veri setleri **lisansları gereği bu depoda paylaşılmaz**. `00_veri_hazirligi
 
 ## Değerlendirme
 
-D1: YOLO11n, 2000 SKU-110K görüntüsüyle 30 epoch eğitildi; test görüntülerinde görüntü başına ortalama ~149 ürün bulunur (en fazla 533, değerlendirmede `max_det=533`).
+D1: YOLO11n, 2000 SKU-110K görüntüsüyle 30 epoch eğitildi; test görüntülerinde görüntü başına ortalama ~149 ürün bulunur (en fazla 533). Değerlendirmede `max_det=300` kullanıldığı için ürün sayısı 300'ü aşan birkaç görüntüde duyarlılık bu sınırdan etkilenir.
 
 D3: RPC'de 30 ürün, ürün başına 5 kayıt + 20 test kesiti. Kayıt fotoğrafı sayısı 1 → 5'e çıkınca top-1 0,513 → 0,800 (birleşik model). Hatalar çoğunlukla aynı kategorideki benzer ambalajlı ürünler arasında.
 
@@ -143,9 +176,9 @@ D4 (reyon, 2. çekim): 1. çekimdeki hataların çoğu çekim koşullarından ka
 | D2 Vitrin sayımı | Doğru sayım oranı | ≥ %95 | Tespit tabanlı sayım: 0/10 (masa videoları) → yuva yöntemine geçildi; sentetik testte doğru |
 | D3 Ürün tanıma | Top-1 doğruluk (5 kayıt fotoğrafı) | Demo ürünlerinde ≥ %90 | RPC (30 ürün): CLIP 0,762 · DINOv2 0,735 · **CLIP+DINOv2 0,800**. Demo ürünleri: bekliyor |
 | D4 Olay doğruluğu | Alma olayının ve alanın bulunması | ≥ %85 | Reyon 2. çekim (20 video, sabit kamera): alma **18/20 (%90)** · sessiz kaçırma 0 · yanlış alma 0 · kişi atama 17/18. 1. çekim (18 video, elde): 11/18 · kişi atama 4/11 |
-| D5 Yanlış alarm | Masum müşterinin şüpheli işaretlenme oranı | Raporlanacak | – |
-| D6 Karşılaştırma | Ürün akıbetine bakmayan basit kurala göre yanlış alarm farkı | Raporlanacak | – |
-| D7 Rapor bütünlüğü | Hash doğrulaması | %100 | – |
+| D5 Yanlış alarm | Masum müşterinin şüpheli işaretlenme oranı | Raporlanacak | İki reyon çekiminde (38 video) yanlış "ürün alındı" sonucu 0. Hiçbir şey alınmayan videolarla ayrıca ölçülmedi |
+| D6 Karşılaştırma | Anlık görüntü karşılaştırma yöntemlerine göre bulma oranı ve yanlış alarm | Raporlanacak | Art arda görüntüler: en fazla %50 bulma, video başına 3–11 yanlış alarm · Kişisiz görüntüler: %78, 0,2–0,3 yanlış alarm, 1–2 sn gecikme · Önerilen: yanlış alarm 0, ürünü alan kişi belirlenir (bkz. 05 not defteri) |
+| D7 Rapor bütünlüğü | Hash doğrulaması | %100 | `dogrula.py` ile video ve kanıt dosyalarının SHA-256 özetleri doğrulanır; değiştirilen dosya `DEĞİŞMİŞ` olarak raporlanır |
 
 ## Etik, gizlilik ve sınırlılıklar
 
