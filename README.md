@@ -24,6 +24,8 @@ python analiz.py --video videom.mp4                 # tek video
 python analiz.py --video videolar/ --cikti sonuclar  # klasördeki tüm videolar
 python dogrula.py --sonuclar sonuclar/reyon_sonuclar.csv --videolar videolar/   # SHA-256 doğrulaması
 python degerlendir.py --sonuclar sonuclar/reyon_sonuclar.csv --etiketler etiketler.csv
+
+python urun_tespit.py --goruntu raf.jpg            # raf fotoğrafında ürün tespiti ve sayımı (M1)
 ```
 
 Modeller (YOLO11-seg, YOLO11-pose) ilk çalıştırmada otomatik indirilir. GPU varsa otomatik kullanılır; CPU'da da çalışır
@@ -32,6 +34,19 @@ görselleri) ve `<video>_sonuc.mp4` (işaretli video).
 
 **İyi sonuç için video önerileri:** sabit kamera; video boş rafla başlayıp boş rafla bitsin; ürünü alan kişinin omzu ve
 kolu görünsün; alınan ürünün arkasında aynı üründen olmasın.
+
+### Eğitilmiş model
+
+Ürün tespit modeli (YOLO11n, SKU-110K alt kümesiyle 30 epoch eğitildi; test mAP@0,5 = 0,875) ve ürün tanıma ayarları
+**[Release v1.0](https://github.com/eraycubukcu/product-tracking-shoplifting-detection/releases/tag/v1.0)** altında
+paylaşılmıştır. `urun_tespit.py` modeli ilk çalıştırmada otomatik indirir ve SHA-256 özetini doğrular.
+
+| Dosya | Açıklama | SHA-256 |
+| --- | --- | --- |
+| `urun_tespit_best.pt` | YOLO11n ürün tespit ağırlıkları (tek sınıf: ürün), 5,5 MB | `443e043a…bd099b` |
+| `urun_tanima_ayar.json` | Ürün tanıma: seçilen model (CLIP + DINOv2), "bilinmeyen ürün" eşiği 0,78, 5 kayıt fotoğrafı | – |
+
+Model, SKU-110K veri kümesinin kullanım koşulları çerçevesinde yalnızca eğitim ve araştırma amaçlıdır.
 
 ## Problem
 
@@ -96,6 +111,8 @@ flowchart TD
 | Not defteri | İçerik | Durum |
 | --- | --- | --- |
 | `analiz.py` | Komut satırı aracı: videoları işler, sonuç tablosu, kanıt görselleri ve işaretli video üretir | ✅ |
+| `urun_tespit.py` | Raf görüntülerinde ürün tespiti ve sayımı (M1); eğitilmiş modeli Release'ten indirir | ✅ |
+| `ayarlar/urun_tanima_ayar.json` | Ürün tanıma ayarları (M2) | ✅ |
 | `dogrula.py` | Delil bütünlüğü: video ve kanıtların SHA-256 özetlerini doğrular (D7) | ✅ |
 | `degerlendir.py` | Sonuçları beklenen olaylarla karşılaştırır (D4) | ✅ |
 | `urun_takip/` | Python paketi: `cekirdek.py` (hizalama, kişi maskesi, boşalan bölge, NCC, kol açıklığı, atama, SHA-256), `analiz.py` (akış), `cizim.py` (görseller) | ✅ |
